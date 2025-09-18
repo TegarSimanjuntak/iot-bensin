@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ESP32 VL53L1X Live</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: linear-gradient(135deg, #1e3c72, #2a5298);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .card {
+      background: rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 32px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      backdrop-filter: blur(8px);
+      min-width: 300px;
+      animation: fadeIn 1s ease-in-out;
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: 24px;
+      letter-spacing: 1px;
+    }
+    .val {
+      font-size: 64px;
+      font-weight: bold;
+      margin: 16px 0;
+      color: #00ffcc;
+      text-shadow: 0 0 12px rgba(0,255,200,0.8);
+    }
+    .sub {
+      font-size: 18px;
+      margin: 8px 0;
+      opacity: 0.9;
+    }
+    #st {
+      font-weight: bold;
+      margin-top: 16px;
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 12px;
+    }
+    #st.connected { background: rgba(0,200,100,0.8); }
+    #st.reconnecting { background: rgba(255,165,0,0.8); }
+    #st.error { background: rgba(200,0,0,0.8); }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>ESP32 VL53L1X Live</h1>
+    <div class="val" id="cm">--.- cm</div>
+    <div class="sub">Millimeter: <span id="mm">-</span></div>
+    <div class="sub">Status: <span id="st" class="">connecting...</span></div>
+  </div>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script>
+    const WS_URL = "wss://v26d0eda.ala.asia-southeast1.emqxsl.com:8084/mqtt";
+    const USER   = "tegar";
+    const PASS   = "11111111";
+    const TOPIC  = "esp32/vl53l1x/tegar1";
+
+    const st=document.getElementById("st"), cmEl=document.getElementById("cm"), mmEl=document.getElementById("mm");
+
+    function setStatus(txt, cls) {
+      st.textContent = txt;
+      st.className = cls;
+    }
+
+    const client = mqtt.connect(WS_URL,{username:USER,password:PASS,keepalive:30,reconnectPeriod:2000});
+    client.on("connect", ()=>{ setStatus("connected","connected"); client.subscribe(TOPIC); });
+    client.on("reconnect", ()=> setStatus("reconnecting...","reconnecting"));
+    client.on("error", e=> setStatus("error","error"));
+    client.on("message",(_,msg)=>{
+      const d=JSON.parse(msg.toString());
+      if(typeof d.cm==="number") cmEl.textContent=d.cm.toFixed(1)+" cm";
+      if(typeof d.mm==="number") mmEl.textContent=d.mm;
+    });
+  </script>
+</body>
+</html>
