@@ -1,94 +1,289 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="utf-8" />
-  <title>ESP32 VL53L1X Live</title>
+  <title>Tangki — ESP32 VL53L1X Live</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <style>
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: "Segoe UI", Tahoma, sans-serif;
-      background: linear-gradient(135deg, #1e3c72, #2a5298);
-      color: #fff;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
+    :root{
+      --bg1:#1e3c72; --bg2:#2a5298; --glass:rgba(255,255,255,.10);
+      --ok:#20c997; --warn:#f59e0b; --err:#ef4444; --accent:#00ffcc;
     }
-    .card {
-      background: rgba(255,255,255,0.1);
-      border-radius: 16px;
-      padding: 32px;
-      text-align: center;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-      backdrop-filter: blur(8px);
-      min-width: 300px;
-      animation: fadeIn 1s ease-in-out;
+    *{box-sizing:border-box}
+    body{
+      margin:0; height:100vh; display:grid; place-items:center;
+      background:linear-gradient(135deg,var(--bg1),var(--bg2)); color:#fff;
+      font:15px/1.4 "Segoe UI",Tahoma,Arial,sans-serif;
     }
-    h1 {
-      margin: 0 0 16px;
-      font-size: 24px;
-      letter-spacing: 1px;
+    .card{
+      width:min(880px,92vw); background:var(--glass); backdrop-filter:blur(10px);
+      border-radius:18px; padding:22px 22px 14px; box-shadow:0 12px 28px rgba(0,0,0,.35);
+      animation:fade .6s ease-in;
     }
-    .val {
-      font-size: 64px;
-      font-weight: bold;
-      margin: 16px 0;
-      color: #00ffcc;
-      text-shadow: 0 0 12px rgba(0,255,200,0.8);
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:20px;letter-spacing:.3px}
+    .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+    .pill{background:rgba(255,255,255,.12);padding:12px;border-radius:12px}
+    .big{font-size:44px;font-weight:800;color:var(--accent);text-shadow:0 0 14px rgba(0,255,200,.8)}
+    .muted{opacity:.9}
+    .status{padding:6px 12px;border-radius:12px;font-weight:700}
+    .connected{background:rgba(32,201,151,.85)} .reconnecting{background:rgba(245,158,11,.85)}
+    .error{background:rgba(239,68,68,.85)}
+    progress{width:100%;height:14px;border-radius:8px;-webkit-appearance:none;appearance:none}
+    progress::-webkit-progress-bar{background:rgba(255,255,255,.18);border-radius:8px}
+    progress::-webkit-progress-value{background:var(--accent);border-radius:8px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+    button, input, select, textarea{
+      border:0;border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.14);color:#fff;
     }
-    .sub {
-      font-size: 18px;
-      margin: 8px 0;
-      opacity: 0.9;
-    }
-    #st {
-      font-weight: bold;
-      margin-top: 16px;
-      display: inline-block;
-      padding: 6px 14px;
-      border-radius: 12px;
-    }
-    #st.connected { background: rgba(0,200,100,0.8); }
-    #st.reconnecting { background: rgba(255,165,0,0.8); }
-    #st.error { background: rgba(200,0,0,0.8); }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+    button{cursor:pointer}
+    .cfg{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    textarea{width:100%;min-height:160px;display:none;margin-top:8px;font-family:ui-monospace,Consolas,monospace}
+    .note{opacity:.85;font-size:13px;margin-top:6px}
+    .right{display:flex;gap:8px;align-items:center}
+    @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>ESP32 VL53L1X Live</h1>
-    <div class="val" id="cm">--.- cm</div>
-    <div class="sub">Millimeter: <span id="mm">-</span></div>
-    <div class="sub">Status: <span id="st" class="">connecting...</span></div>
+    <header>
+      <h1>ESP32 VL53L1X — Tangki Live</h1>
+      <div class="right">
+        <span id="st" class="status">connecting…</span>
+        <button id="btnPaste">Input Tabel Kalibrasi</button>
+      </div>
+    </header>
+
+    <div class="row">
+      <div class="pill">
+        <div class="muted">Jarak Sensor → Permukaan</div>
+        <div class="big" id="cm">--.- cm</div>
+        <div class="muted">(<span id="mm">-</span> mm)</div>
+      </div>
+      <div class="pill">
+        <div class="muted">Ketinggian Cairan</div>
+        <div class="big" id="lvl">- mm</div>
+      </div>
+      <div class="pill">
+        <div class="muted">Volume</div>
+        <div class="big" id="vol">- L</div>
+      </div>
+      <div class="pill">
+        <div class="muted">Kapasitas</div>
+        <div class="big" id="pct">- %</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="pill">
+        <div class="muted">Isi Tangki</div>
+        <progress id="bar" max="100" value="0"></progress>
+      </div>
+      <div class="pill cfg">
+        <span class="muted">Konfigurasi:</span>
+        <label>Ø (mm) <input id="cfgDia" type="number" step="1" value="1510" /></label>
+        <label>Panjang (mm) <input id="cfgLen" type="number" step="1" value="2023" /></label>
+        <label>Tinggi Maks (mm) <input id="cfgH" type="number" step="1" value="1500" /></label>
+        <label>Offset Penuh (mm) <input id="cfgOff" type="number" step="1" value="40" /></label>
+        <label>Smoothing N <input id="cfgN" type="number" step="1" min="1" value="5" /></label>
+      </div>
+    </div>
+
+    <textarea id="pasteBox" placeholder="Tempel (paste) tabel kalibrasi di sini.
+Format yang didukung:
+- CSV: Tinggi(cm),Total Volume(liter)
+- Atau tempel seluruh baris tabel; skrip akan berusaha mengekstrak dua angka pertama sebagai cm & liter.
+Contoh:
+0, 0
+10, 476.8
+…
+150, 7107.1"></textarea>
+    <div class="note">Tip: Jika kamu sudah menempel tabel kalibrasi, konversi akan memakai tabel (lebih akurat). Jika tidak, akan memakai rumus geometri silinder horizontal.</div>
   </div>
 
+  <!-- MQTT.js -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script>
+    // ====== KONFIGURASI MQTT ======
     const WS_URL = "wss://v26d0eda.ala.asia-southeast1.emqxsl.com:8084/mqtt";
     const USER   = "tegar";
     const PASS   = "11111111";
-    const TOPIC  = "esp32/vl53l1x/tegar1";
+    const TOPIC  = "esp32/vl53l1x/tegar1"; // payload disarankan { mm: <number> }
 
-    const st=document.getElementById("st"), cmEl=document.getElementById("cm"), mmEl=document.getElementById("mm");
+    // ====== DOM ======
+    const el = {
+      st:  document.getElementById("st"),
+      cm:  document.getElementById("cm"),
+      mm:  document.getElementById("mm"),
+      lvl: document.getElementById("lvl"),
+      vol: document.getElementById("vol"),
+      pct: document.getElementById("pct"),
+      bar: document.getElementById("bar"),
+      pb:  document.getElementById("pasteBox"),
+      btn: document.getElementById("btnPaste"),
+      cfgDia: document.getElementById("cfgDia"),
+      cfgLen: document.getElementById("cfgLen"),
+      cfgH:   document.getElementById("cfgH"),
+      cfgOff: document.getElementById("cfgOff"),
+      cfgN:   document.getElementById("cfgN"),
+    };
 
-    function setStatus(txt, cls) {
-      st.textContent = txt;
-      st.className = cls;
+    function setStatus(txt, cls){
+      el.st.textContent = txt;
+      el.st.className = "status " + (cls||"");
     }
 
-    const client = mqtt.connect(WS_URL,{username:USER,password:PASS,keepalive:30,reconnectPeriod:2000});
-    client.on("connect", ()=>{ setStatus("connected","connected"); client.subscribe(TOPIC); });
-    client.on("reconnect", ()=> setStatus("reconnecting...","reconnecting"));
-    client.on("error", e=> setStatus("error","error"));
-    client.on("message",(_,msg)=>{
-      const d=JSON.parse(msg.toString());
-      if(typeof d.cm==="number") cmEl.textContent=d.cm.toFixed(1)+" cm";
-      if(typeof d.mm==="number") mmEl.textContent=d.mm;
+    // ====== KALIBRASI MANUAL (opsional) ======
+    // Struktur yang dipakai: [{h_mm:Number, vol_L:Number}, ...] urut naik.
+    let CAL_TABLE = []; // awalnya kosong — user bisa paste
+
+    // Parser teks → CAL_TABLE
+    function parseCalibrationText(text){
+      const rows = [];
+      (text||"").split(/\r?\n/).forEach(line=>{
+        const cleaned = line.trim();
+        if (!cleaned) return;
+        // Ambil dua angka pertama di baris:
+        const m = cleaned.match(/(-?\d+\.?\d*)[^0-9\-]+(-?\d+\.?\d*)/);
+        if (m){
+          const cm = parseFloat(m[1]);
+          const liter = parseFloat(m[2]);
+          if (isFinite(cm) && isFinite(liter)) rows.push({h_mm: cm*10, vol_L: liter});
+        }
+      });
+      rows.sort((a,b)=>a.h_mm-b.h_mm);
+      // buang duplikat tinggi
+      const uniq = [];
+      for (const r of rows){
+        if (!uniq.length || Math.abs(uniq[uniq.length-1].h_mm - r.h_mm) > 1e-6) uniq.push(r);
+        else uniq[uniq.length-1] = r; // replace terakhir
+      }
+      return uniq;
+    }
+
+    function clamp(x,a,b){ return Math.max(a, Math.min(b, x)); }
+
+    // Interpolasi volume dari tinggi (mm)
+    function volumeFromHeight_Table(h_mm){
+      if (!CAL_TABLE.length) return null;
+      if (h_mm <= CAL_TABLE[0].h_mm) return CAL_TABLE[0].vol_L;
+      if (h_mm >= CAL_TABLE[CAL_TABLE.length-1].h_mm) return CAL_TABLE[CAL_TABLE.length-1].vol_L;
+
+      // binary search
+      let lo=0, hi=CAL_TABLE.length-1;
+      while (lo+1<hi){
+        const mid=(lo+hi)>>1;
+        if (CAL_TABLE[mid].h_mm <= h_mm) lo=mid; else hi=mid;
+      }
+      const a=CAL_TABLE[lo], b=CAL_TABLE[hi];
+      const t=(h_mm-a.h_mm)/(b.h_mm-a.h_mm);
+      return a.vol_L + t*(b.vol_L - a.vol_L);
+    }
+
+    // ====== GEOMETRI SILINDER (fallback) ======
+    // Volume parsial silinder horizontal (mm & liter)
+    function volumeFromHeight_Geom(h_mm, D_mm, L_mm){
+      const R = D_mm/2;
+      const h = clamp(h_mm, 0, D_mm);
+      // luas segmen lingkaran (mm^2): R^2 * acos((R-h)/R) - (R-h) * sqrt(2Rh - h^2)
+      const theta = Math.acos((R - h)/R);
+      const area  = R*R*theta - (R - h)*Math.sqrt(Math.max(0, 2*R*h - h*h));
+      const vol_mm3 = area * L_mm;           // mm^3
+      return vol_mm3 / 1e6;                  // liter (1e6 mm^3 = 1 L)
+    }
+
+    // ====== LEVEL DARI JARAK SENSOR ======
+    function liquidHeightFromDistance(distance_mm, H_INTERNAL_MM, OFFSET_ZERO_MM){
+      // distance_mm: sensor → permukaan
+      // saat penuh: distance ≈ OFFSET_ZERO_MM
+      const h = H_INTERNAL_MM - (distance_mm - OFFSET_ZERO_MM);
+      return clamp(h, 0, H_INTERNAL_MM);
+    }
+
+    // ====== SMOOTHING ======
+    function makeSmoother(N){
+      const buf=[]; let sum=0;
+      return (v)=>{
+        buf.push(v); sum += v;
+        if (buf.length > N) sum -= buf.shift();
+        return sum / buf.length;
+      };
+    }
+    let smooth = makeSmoother(parseInt(el.cfgN.value||"5"));
+
+    // ====== UI: Paste tabel ======
+    el.btn.addEventListener("click", ()=>{
+      el.pb.style.display = el.pb.style.display==="block" ? "none" : "block";
+      if (el.pb.style.display==="block") el.pb.focus();
     });
+    el.pb.addEventListener("input", ()=>{
+      const parsed = parseCalibrationText(el.pb.value);
+      if (parsed.length){
+        CAL_TABLE = parsed;
+        setStatus(`tabel kalibrasi terpasang (${CAL_TABLE.length} titik)`, "connected");
+      }else{
+        CAL_TABLE = [];
+        setStatus("tabel kalibrasi kosong — pakai geometri", "warn");
+      }
+    });
+    el.cfgN.addEventListener("change", ()=> smooth = makeSmoother(parseInt(el.cfgN.value||"5")));
+
+    // ====== MQTT ======
+    const client = mqtt.connect(WS_URL, { username: USER, password: PASS, keepalive: 30, reconnectPeriod: 2000 });
+
+    client.on("connect", ()=>{
+      setStatus("connected","connected");
+      client.subscribe(TOPIC);
+    });
+    client.on("reconnect", ()=> setStatus("reconnecting…","reconnecting"));
+    client.on("error", ()=> setStatus("error","error"));
+
+    client.on("message", (_, msg)=>{
+      let d; try{ d=JSON.parse(msg.toString()); } catch{ return; }
+
+      const distance_mm = (typeof d.mm === "number") ? d.mm :
+                          (typeof d.cm === "number") ? d.cm*10 : null;
+      if (distance_mm == null) return;
+
+      const N = parseInt(el.cfgN.value||"5");
+      const sm = (N>1? smooth(distance_mm) : distance_mm);
+
+      const H  = parseFloat(el.cfgH.value||"1500");
+      const OFF= parseFloat(el.cfgOff.value||"40");
+      const D  = parseFloat(el.cfgDia.value||"1510");
+      const L  = parseFloat(el.cfgLen.value||"2023");
+
+      const h_liq = liquidHeightFromDistance(sm, H, OFF);
+      const v_tbl = volumeFromHeight_Table(h_liq);
+      const v_calc= (v_tbl!=null) ? v_tbl : volumeFromHeight_Geom(h_liq, D, L);
+      const v_max = (CAL_TABLE.length? volumeFromHeight_Table(H) : volumeFromHeight_Geom(H, D, L));
+      const pct   = (v_max>0) ? clamp((v_calc/v_max)*100, 0, 100) : 0;
+
+      // Tampilkan
+      el.cm.textContent  = (distance_mm/10).toFixed(1)+" cm";
+      el.mm.textContent  = Math.round(distance_mm);
+      el.lvl.textContent = Math.round(h_liq)+" mm";
+      el.vol.textContent = isFinite(v_calc)? v_calc.toFixed(1)+" L" : "-";
+      el.pct.textContent = isFinite(pct)? pct.toFixed(1)+" %" : "-";
+      el.bar.value       = isFinite(pct)? pct : 0;
+    });
+
+    // ====== OPSIONAL: contoh titik ringkas (boleh hapus) ======
+    // Jika mau start cepat, kamu bisa isi beberapa titik; sisanya akan diinterpolasi.
+    // Komentari blok di bawah bila ingin murni geometri / paste manual.
+    (function seedFew(){
+      const seed = [
+        [  0,     0.0 ],
+        [ 10,   476.8 ],  // contoh dari tabel — sesuaikan dengan sertifikatmu
+        [ 50,  3459.6 ],
+        [100,  6803.1 ],
+        [120,  7050.0 ],  // contoh ilustrasi
+        [150,  7107.1 ]
+      ];
+      CAL_TABLE = seed.map(([cm, L])=>({h_mm: cm*10, vol_L: L}));
+      el.pb.value = seed.map(r=>r.join(", ")).join("\n");
+      setStatus(`tabel contoh (${CAL_TABLE.length} titik). Ganti dengan tabel asli untuk akurasi.`, "reconnecting");
+    })();
   </script>
 </body>
 </html>
